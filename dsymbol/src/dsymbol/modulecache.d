@@ -31,6 +31,7 @@ import dsymbol.semantic;
 import dsymbol.symbol;
 import dsymbol.string_interning;
 import dsymbol.deferred;
+import dsymbol.type_lookup;
 import std.algorithm;
 import std.experimental.allocator;
 import std.experimental.allocator.building_blocks.allocator_list;
@@ -263,6 +264,15 @@ struct ModuleCache
 				deferredSymbols.insert(deferred);
 				continue;
 			}
+			if (!deferred.typeLookups.empty
+				&& deferred.typeLookups.front.kind == TypeLookupKind.inherit)
+			{
+				// a base class that was not visible yet (import cycle)
+				resolveDeferredInheritance(deferred.symbol, deferred.typeLookups.front,
+					deferred.imports, this);
+				DeferredSymbolsAllocator.instance.dispose(deferred);
+				continue;
+			}
 			assert(deferred.symbol.type is null);
 			if (deferred.symbol.kind == CompletionKind.importSymbol)
 			{
@@ -289,6 +299,18 @@ struct ModuleCache
 	{
 		auto existing = getEntryFor(location);
 		return existing ? existing.symbol : cacheModule(location);
+	}
+
+	/**
+	 * Params:
+	 *     location = the path of a module
+	 * Returns:
+	 *     true while the module is being cached: an import cycle reached it
+	 *     again, and its symbols are not available yet.
+	 */
+	bool isLoading(istring location)
+	{
+		return location !is null && recursionGuard.contains(&location.data[0]);
 	}
 
 	/**
