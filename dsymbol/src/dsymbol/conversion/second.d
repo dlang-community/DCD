@@ -530,13 +530,16 @@ void resolveInheritance(DSymbol* symbol, ref TypeLookups typeLookups,
 		DSymbol* baseClass;
 		assert(lookup.breadcrumbs.length > 0);
 
-		// TODO: Delayed type lookup
 		auto symbolScope = moduleScope.getScopeByCursor(
 			symbol.location + symbol.name.length);
 		auto symbols = moduleScope.getSymbolsByNameAndCursor(lookup.breadcrumbs.front,
 			symbol.location);
 		if (symbols.length == 0)
+		{
+			deferInheritance(symbol, lookup, moduleScope.getScopeByCursor(symbol.location),
+				cache);
 			continue;
+		}
 
 		baseClass = symbols[0];
 		lookup.breadcrumbs.popFront();
@@ -559,6 +562,108 @@ void resolveInheritance(DSymbol* symbol, ref TypeLookups typeLookups,
 			symbolScope.addSymbol(s, true);
 		}
 	}
+}
+
+/**
+ * Defers the lookup of a base class that is not visible yet because a module
+ * imported at the class declaration is still being cached: the class's module
+ * was reached from that module through an import cycle. The lookup is resolved
+ * by resolveDeferredInheritance when the module is cached.
+ *
+ * Only for symbols of cached modules: the symbols of the document being
+ * completed are freed after the request.
+ */
+void deferInheritance(DSymbol* symbol, const(TypeLookup)* lookup, Scope* sc,
+	ref ModuleCache cache)
+{
+	if (symbol.symbolFile is null || symbol.symbolFile == "stdin")
+		return;
+	// copies of the imports: DeferredSymbol disposes its imports
+	Imports loading;
+	for (; sc !is null; sc = sc.parent)
+	{
+		foreach (item; sc.symbols)
+		{
+			DSymbol* im = item.ptr;
+			if (im.kind == CompletionKind.importSymbol && im.type is null
+				&& cache.isLoading(im.symbolFile))
+				loading.insert(makeImportCopy(im.symbolFile));
+		}
+	}
+	queueInheritance(symbol, lookup, loading, cache);
+}
+
+/**
+ * Resolves a base class lookup deferred by deferInheritance: looks the base
+ * class up in the modules of the deferred imports. Defers it again if it is
+ * not found and some of these modules are still being cached.
+ */
+public void resolveDeferredInheritance(DSymbol* symbol, TypeLookup* lookup,
+	ref Imports imports, ref ModuleCache cache)
+{
+	assert(lookup.kind == TypeLookupKind.inherit && lookup.breadcrumbs.length > 0);
+	DSymbol* baseClass;
+	foreach (im; imports[])
+	{
+		if (cache.isLoading(im.symbolFile))
+			continue;
+		DSymbol* moduleSymbol = cache.getModuleSymbol(im.symbolFile);
+		if (moduleSymbol is null)
+			continue;
+		baseClass = moduleSymbol.getFirstPartNamed(lookup.breadcrumbs.front);
+		if (baseClass !is null)
+			break;
+	}
+	if (baseClass is null)
+	{
+		Imports loading;
+		foreach (im; imports[])
+			if (cache.isLoading(im.symbolFile))
+				loading.insert(makeImportCopy(im.symbolFile));
+		queueInheritance(symbol, lookup, loading, cache);
+		return;
+	}
+	bool first = true;
+	foreach (part; lookup.breadcrumbs[])
+	{
+		if (first)
+		{
+			first = false;
+			continue;
+		}
+		auto symbols = baseClass.getPartsByName(part);
+		if (symbols.length == 0)
+			return;
+		baseClass = symbols[0];
+	}
+	// the scope of the class's module is gone: only the inheritance link
+	DSymbol* imp = GCAllocator.instance.make!DSymbol(IMPORT_SYMBOL_NAME,
+		CompletionKind.importSymbol, baseClass);
+	symbol.addChild(imp, true);
+}
+
+/// Queues a deferred inheritance lookup; the deferred symbol owns the import
+/// copies in `loading` and a copy of the lookup. Nothing to wait for if empty.
+private void queueInheritance(DSymbol* symbol, const(TypeLookup)* lookup,
+	ref Imports loading, ref ModuleCache cache)
+{
+	if (loading.empty)
+		return;
+	DeferredSymbol* deferred = DeferredSymbolsAllocator.instance.make!DeferredSymbol(symbol);
+	deferred.imports.insert(loading[]);
+	TypeLookup* copy = TypeLookupsAllocator.instance.make!TypeLookup(TypeLookupKind.inherit);
+	foreach (crumb; lookup.breadcrumbs[])
+		copy.breadcrumbs.insert(crumb);
+	deferred.typeLookups.insert(copy);
+	cache.deferredSymbols.insert(deferred);
+}
+
+private DSymbol* makeImportCopy(istring symbolFile)
+{
+	DSymbol* copy = ImportsAllocator.instance.make!DSymbol(IMPORT_SYMBOL_NAME,
+		CompletionKind.importSymbol);
+	copy.symbolFile = symbolFile;
+	return copy;
 }
 
 void resolveAliasThis(DSymbol* symbol,
