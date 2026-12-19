@@ -109,12 +109,22 @@ class DcdContext implements vscode.Disposable {
       log(`dfmt path: ${dfmtPath}`);
     }
 
-    // Brace style for dfmt when the project has no .editorconfig. The
-    // server pins it via a generated default config; a project
-    // .editorconfig always wins. 'default' = dfmt's built-in behavior.
+    // Brace style for dfmt when the project has no .editorconfig.
     const dfmtBraceStyle = config.get<string>('dfmtBraceStyle', 'default');
     if (dfmtBraceStyle !== 'default') {
       log(`dfmt brace style: ${dfmtBraceStyle}`);
+    }
+
+    // Explicit .editorconfig, bypassing directory discovery.
+    const dfmtEditorconfigPath = config.get<string>('dfmtEditorconfigPath', '');
+    if (dfmtEditorconfigPath) {
+      log(`dfmt editorconfig: ${dfmtEditorconfigPath}`);
+    }
+
+    // Raw extra dfmt arguments.
+    const dfmtArguments = config.get<string[]>('dfmtArguments', []);
+    if (dfmtArguments.length) {
+      log(`dfmt arguments: ${dfmtArguments.join(' ')}`);
     }
 
     // Auto module declaration for newly created files (undoable edit).
@@ -133,7 +143,12 @@ class DcdContext implements vscode.Disposable {
           ? { dscanner: { executable: dscannerPath, ...(dscannerConfig ? { configFile: dscannerConfig } : {}) } }
           : {}),
         ...(dfmtPathSetting
-          ? { dfmt: { executable: dfmtPath, braceStyle: dfmtBraceStyle } }
+          ? { dfmt: {
+              executable: dfmtPath,
+              braceStyle: dfmtBraceStyle,
+              ...(dfmtEditorconfigPath ? { editorconfigPath: dfmtEditorconfigPath } : {}),
+              ...(dfmtArguments.length ? { arguments: dfmtArguments } : {}),
+            } }
           : {}),
         autoModuleDeclaration,
       },

@@ -90,6 +90,8 @@ code --install-extension dcd-lsp-0.1.0.vsix
 
 | `dcd.dfmtPath` | `"dfmt"` | Path to the [dfmt](https://github.com/dlang-community/dfmt) executable for code formatting (Shift+Alt+F). A bare name is looked up on `PATH`; an empty string disables formatting. |
 | `dcd.dfmtBraceStyle` | `"default"` | Brace style used by dfmt when the project has no `.editorconfig`: `otbs`, `allman`, `stroustrup`, `knr`, or `default` (dfmt's built-in behavior). A project `.editorconfig` always takes precedence. |
+| `dcd.dfmtEditorconfigPath` | `""` | Explicit `.editorconfig` file for dfmt, bypassing directory discovery. An explicit path always wins — even over a project config with `root = true` that would otherwise stop the search. Supports `~`. Empty = normal discovery. |
+| `dcd.dfmtArguments` | `[]` | Extra raw dfmt arguments for options not modeled above (e.g. `["--max_line_length", "100"]`). Passed after DCD's own arguments, so `--config` here overrides the automatic config directory. |
 | `dcd.autoModuleDeclaration` | `true` | Automatically add (or fix) the `module` declaration of files newly created in the editor, matching the file's path-derived module name. The edit is undoable. |
 
 Commands: `DCD: Restart Language Server` and `DCD: Shutdown Language Server`.
