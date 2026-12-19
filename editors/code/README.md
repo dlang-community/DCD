@@ -104,7 +104,10 @@ If [dfmt](https://github.com/dlang-community/dfmt) is installed
 (`brew install dfmt`), `Shift+Alt+F` formats the document. Like D-Scanner,
 dfmt is executed as an external tool — not a dependency of DCD. Style is
 configured with an [`.editorconfig`](https://editorconfig.org) file at the
-project root (indent style/size, brace style, line length, ...).
+project root (indent style/size, brace style, line length, ...). To pin one
+config for all projects (bypassing discovery and `root = true` stops), set
+`dcd.dfmtEditorconfigPath`; other dfmt flags can be passed raw via
+`dcd.dfmtArguments`.
 
 ## How it works
 

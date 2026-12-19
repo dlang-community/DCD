@@ -137,6 +137,20 @@ this is the `dcd.dfmtBraceStyle` dropdown (`otbs`, `allman`, `stroustrup`,
 `knr`, or `default`); other clients set
 `initializationOptions.dfmt.braceStyle`.
 
+To use one specific config everywhere — e.g. a `~/.editorconfig` for all
+your D files — set `dcd.dfmtEditorconfigPath`
+(`initializationOptions.dfmt.editorconfigPath` for other clients). The
+explicit path bypasses directory discovery entirely and always wins,
+even over a project config with `root = true` that would otherwise stop
+the search. Note that discovery per the [EditorConfig
+spec](https://editorconfig.org/) halts at the first `root = true`
+config found between the document and the filesystem root, so a home
+config only reaches projects that have no such config above them — the
+explicit path sidesteps that entirely. For dfmt options not modeled as
+settings, pass raw flags via `dcd.dfmtArguments`
+(`initializationOptions.dfmt.arguments`), e.g.
+`["--max_line_length", "100"]`.
+
 ### Auto module declaration
 
 When a new D file is created in the editor, the server automatically
