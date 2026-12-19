@@ -66,6 +66,8 @@ setup for other editors (Neovim, Helix, Emacs, Kate).
 
 | `dcd.dfmtPath` | `"dfmt"` | Path to the [dfmt](https://github.com/dlang-community/dfmt) executable for code formatting (Shift+Alt+F). A bare name is looked up on `PATH`; an empty string disables formatting. |
 | `dcd.dfmtBraceStyle` | `"default"` | Brace style used by dfmt when the project has no `.editorconfig`: `otbs`, `allman`, `stroustrup`, `knr`, or `default` (dfmt's built-in behavior). A project `.editorconfig` always takes precedence. |
+| `dcd.dfmtEditorconfigPath` | `""` | Explicit `.editorconfig` file for dfmt, bypassing directory discovery (wins even over `root = true` configs). Supports `~`. |
+| `dcd.dfmtArguments` | `[]` | Extra raw dfmt arguments for options not modeled above. |
 
 ## Commands
 
@@ -102,7 +104,10 @@ If [dfmt](https://github.com/dlang-community/dfmt) is installed
 (`brew install dfmt`), `Shift+Alt+F` formats the document. Like D-Scanner,
 dfmt is executed as an external tool — not a dependency of DCD. Style is
 configured with an [`.editorconfig`](https://editorconfig.org) file at the
-project root (indent style/size, brace style, line length, ...).
+project root (indent style/size, brace style, line length, ...). To pin one
+config for all projects (bypassing discovery and `root = true` stops), set
+`dcd.dfmtEditorconfigPath`; other dfmt flags can be passed raw via
+`dcd.dfmtArguments`.
 
 ## How it works
 

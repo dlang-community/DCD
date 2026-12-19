@@ -104,6 +104,17 @@
           ],
           "markdownDescription": "Brace style used by dfmt when the project has no `.editorconfig`. A project `.editorconfig` (with `dfmt_brace_style`) always takes precedence. 'default' uses dfmt's built-in behavior."
         },
+        "dcd.dfmtEditorconfigPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Explicit `.editorconfig` file for dfmt, bypassing directory discovery. An explicit path always wins — even over a project config with `root = true` that would otherwise stop the search. Supports `~` expansion for a config in your home directory. Empty = normal directory discovery."
+        },
+        "dcd.dfmtArguments": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "markdownDescription": "Extra raw arguments passed to dfmt, for options not modeled above (e.g. `[\"--max_line_length\", \"100\"]`). Appended after DCD's own arguments, so a `--config` here overrides the automatic config directory."
+        },
         "dcd.autoModuleDeclaration": {
           "type": "boolean",
           "default": true,

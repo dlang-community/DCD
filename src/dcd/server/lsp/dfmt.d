@@ -38,6 +38,16 @@ struct DfmtConfig
 	/// wins over this. Set via `initializationOptions.dfmt.braceStyle`.
 	string braceStyle = "default";
 
+	/// Explicit `.editorconfig` file used for all documents, bypassing
+	/// directory discovery (wins even over `root = true` configs).
+	/// Set via `initializationOptions.dfmt.editorconfigPath`; empty = discovery.
+	string editorconfigPath;
+
+	/// Extra raw dfmt arguments, appended after DCD's own (for options
+	/// DCD does not model explicitly). Set via
+	/// `initializationOptions.dfmt.arguments`.
+	string[] arguments;
+
 	/// Parses the formatter settings from `initializationOptions.dfmt`.
 	static DfmtConfig fromOptions(JSONValue options)
 	{
@@ -55,6 +65,16 @@ struct DfmtConfig
 			immutable style = options["braceStyle"].str;
 			if (style.among!("allman", "otbs", "stroustrup", "knr", "default"))
 				config.braceStyle = style;
+		}
+		if ("editorconfigPath" in options
+			&& options["editorconfigPath"].type == JSONType.string)
+			// `~` is a shell-ism, not expanded by execvp.
+			config.editorconfigPath = options["editorconfigPath"].str.expandTilde;
+		if ("arguments" in options && options["arguments"].type == JSONType.array)
+		{
+			foreach (arg; options["arguments"].array)
+				if (arg.type == JSONType.string)
+					config.arguments ~= arg.str;
 		}
 		return config;
 	}
@@ -79,6 +99,7 @@ string formatWithDfmt(ref DfmtConfig config, string uri, string source)
 	if (!resolveExecutable(config))
 		return null;
 
+	import std.file : exists, isFile;
 	import std.process : pipeProcess, Redirect, Config, wait;
 
 	string output;
@@ -88,7 +109,19 @@ string formatWithDfmt(ref DfmtConfig config, string uri, string source)
 		// .editorconfig (indent style/size, brace style, ...).
 		string workDir = uriToPath(uri).dirName;
 		string configDir = workDir;
-		if (config.braceStyle != "default" && !editorconfigDiscovered(workDir))
+		immutable bool hasExplicitConfig = config.editorconfigPath.length
+			&& exists(config.editorconfigPath);
+		if (config.editorconfigPath.length && !hasExplicitConfig)
+			warningf("dfmt: configured editorconfig '%s' does not exist, "
+				~ "falling back to directory discovery", config.editorconfigPath);
+		if (hasExplicitConfig)
+		{
+			// Explicit wins over discovery. dfmt's `--config` takes a
+			// DIRECTORY; accept a file path and pass its parent.
+			configDir = isFile(config.editorconfigPath)
+				? config.editorconfigPath.dirName : config.editorconfigPath;
+		}
+		else if (config.braceStyle != "default" && !editorconfigDiscovered(workDir))
 		{
 			// No .editorconfig anywhere: pass a generated default that
 			// pins the configured brace style (see DfmtConfig.braceStyle).
@@ -98,6 +131,8 @@ string formatWithDfmt(ref DfmtConfig config, string uri, string source)
 				configDir = generated;
 		}
 		string[] args = [config.executable, "--config", configDir];
+		// Raw passthrough last: an explicit `--config` there overrides ours.
+		args ~= config.arguments;
 		auto pipes = pipeProcess(args,
 			Redirect.stdin | Redirect.stdout | Redirect.stderrToStdout,
 			null, Config.none, workDir);
