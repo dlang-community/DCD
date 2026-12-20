@@ -89,7 +89,7 @@ code --install-extension dcd-lsp-0.1.0.vsix
 | `dcd.dscannerPath` | `"dscanner"` | Path to the [D-Scanner](https://github.com/dlang-community/D-Scanner) executable for lint diagnostics. A bare name is looked up on `PATH`; set to an empty string to disable linting. |
 
 | `dcd.dfmtPath` | `"dfmt"` | Path to the [dfmt](https://github.com/dlang-community/dfmt) executable for code formatting (Shift+Alt+F). A bare name is looked up on `PATH`; an empty string disables formatting. |
-| `dcd.dfmtBraceStyle` | `"default"` | Brace style used by dfmt when the project has no `.editorconfig`: `otbs`, `allman`, `stroustrup`, `knr`, or `default` (dfmt's built-in behavior). A project `.editorconfig` always takes precedence. |
+| `dcd.dfmtBraceStyle` | `"default"` | Brace style used by dfmt **only when no `.editorconfig` exists anywhere** (a config that omits brace style still suppresses it): `otbs`, `allman`, `stroustrup`, `knr`, or `default` (dfmt's built-in behavior). To override a config's value, use `dcd.dfmtArguments` instead. |
 | `dcd.dfmtEditorconfigPath` | `""` | Explicit `.editorconfig` file for dfmt, bypassing directory discovery. An explicit path always wins — even over a project config with `root = true` that would otherwise stop the search. Supports `~`. Empty = normal discovery. |
 | `dcd.dfmtArguments` | `[]` | Extra raw dfmt arguments for options not modeled above (e.g. `["--max_line_length", "100"]`). Passed after DCD's own arguments, so `--config` here overrides the automatic config directory. |
 | `dcd.autoModuleDeclaration` | `true` | Automatically add (or fix) the `module` declaration of files newly created in the editor, matching the file's path-derived module name. The edit is undoable. |
@@ -136,6 +136,15 @@ style via a generated config (`default` = dfmt's built-in Allman). In VS Code
 this is the `dcd.dfmtBraceStyle` dropdown (`otbs`, `allman`, `stroustrup`,
 `knr`, or `default`); other clients set
 `initializationOptions.dfmt.braceStyle`.
+
+`dfmtBraceStyle` and any `.editorconfig` — discovered or explicit — are
+mutually exclusive: the setting applies **only** when no config file exists
+at all in the tree. A config that merely omits brace style still suppresses
+it (dfmt accepts one config; DCD cannot merge). To override a value inside a
+config, pass a raw flag via `dfmtArguments` (e.g.
+`["--brace_style", "otbs"]`) — raw flags beat any config. The full precedence,
+strongest first: `dfmtArguments` flags → `dfmtEditorconfigPath` → discovered
+`.editorconfig` → `dfmtBraceStyle` → dfmt's built-in defaults.
 
 To use one specific config everywhere — e.g. a `~/.editorconfig` for all
 your D files — set `dcd.dfmtEditorconfigPath`
@@ -219,6 +228,38 @@ language-servers = ["dcd"]
 (add-to-list 'eglot-server-programs
              '((d-mode) . ("dcd-server" "--lsp")))
 ```
+
+### Sublime Text (LSP package)
+
+```jsonc
+// LSP: Settings (or Packages/User/LSP.sublime-settings)
+{
+  "clients": {
+    "dcd": {
+      "enabled": true,
+      "command": ["dcd-server", "--lsp"],
+      "selector": "source.d",
+      "initialization_options": {
+        "dfmt": {
+          // One config everywhere, beats root = true stops:
+          // "editorconfigPath": "~/.editorconfig",
+          // Values that beat any config — note these are dfmt's raw
+          // flags, not DCD settings:
+          "arguments": ["--brace_style", "stroustrup"]
+        }
+      }
+    }
+  }
+}
+```
+
+Note that `dfmt` must be a nested object — a flat key like
+`"dfmt.editorconfigPath"` is a single key containing a dot and is silently
+ignored. Also, `initialization_options.dfmt.braceStyle` is suppressed
+whenever an `.editorconfig` is found for the document (including a
+`~/.editorconfig` for projects under your home directory) — use
+`arguments` with the raw `--brace_style` flag to override a config's
+value.
 
 ### Kate
 
