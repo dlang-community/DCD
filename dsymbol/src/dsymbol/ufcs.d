@@ -193,7 +193,7 @@ private const(Token)* findUFCSBaseToken(const(Token)[] tokens, out const(Token)[
             // remaining token is skipped as "nested", so the base token
             // lookup fails and the whole receiver type deduction aborts.
             if (depth == 0)
-                return &tokens[i + 1];
+                return i + 1 < tokens.length ? &tokens[i + 1] : &tokens[i];
             depth--;
             continue;
         }
@@ -531,6 +531,7 @@ private Nullable!ExpressionInfo deduceExpressionType(
     // layer so a `void func(Foo)` matches a `(*p).func` call.
     if (exprTokens.length >= 2
         && exprTokens[0].type is tok!"*"
+        && info.type !is null
         && info.type.qualifier == SymbolQualifier.pointer
         && info.type.type !is null)
     {
@@ -794,7 +795,7 @@ const(Token)* findUFCSExpressionStart(SortedTokens tokens)
             // body): the expression cannot extend past it. Without this,
             // depth goes negative and every remaining token is skipped as
             // "nested", swallowing the whole file prefix.
-            return &tokens[i + 1];
+            return i + 1 < tokens.length ? &tokens[i + 1] : null;
         }
 
         if (depth != 0)
@@ -809,11 +810,11 @@ const(Token)* findUFCSExpressionStart(SortedTokens tokens)
         }
 
         // Stop when hitting something that breaks expression
-        return &tokens[i + 1];
+        return i + 1 < tokens.length ? &tokens[i + 1] : null;
     }
 
     // Entire range is the expression
-    return &tokens[0];
+    return tokens.empty ? null : &tokens[0];
 }
 
 private TokenCursorResult getCursorToken(Scope* completionScope, const(Token)[] tokens, size_t cursorPosition)

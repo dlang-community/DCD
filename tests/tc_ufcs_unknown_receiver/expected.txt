@@ -1,0 +1,10 @@
+identifiers
+alignof	k
+init	k
+last	F
+mangleof	k
+sizeof	k
+stringof	k
+take	F
+tupleof	k
+x	v
