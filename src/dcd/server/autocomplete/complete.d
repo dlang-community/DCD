@@ -1093,11 +1093,10 @@ private bool keywordParenPartialCompletion(T)(T beforeTokens,
 	// The partial only when the cursor is ON the token (mid-word or
 	// adjacent); a gap means the word is complete.
 	auto t = beforeTokens[$ - 1];
-	immutable partial = t == tok!"identifier"
-		? t.text[0 .. cursorPosition - t.index]
-		: str(t.type)[0 .. min(cursorPosition - t.index, str(t.type).length)];
-	if (cursorPosition > t.index + (t == tok!"identifier" ? t.text.length : str(t.type).length))
+	immutable text = t == tok!"identifier" ? t.text : str(t.type);
+	if (cursorPosition > t.index + text.length)
 		return false;
+	immutable partial = text[0 .. cursorPosition - t.index];
 
 	// Which keyword's argument list the cursor is in.
 	immutable(ConstantCompletion)[] completions;
@@ -2430,6 +2429,12 @@ do
 		.map!(token => cast() token.text)
 		.joiner(dirSeparator)
 		.text();
+
+	if (path.empty)
+	{
+		warning("Import statement without a module name");
+		return response;
+	}
 
 	string resolvedLocation = moduleCache.resolveImportLocation(path);
 	if (resolvedLocation is null)
